@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de Reservas SH</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b6e7a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reservas SH">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: formulario a la izquierda, resultado y mensaje listo para copiar a la derecha; una columna en celular. */
+:root {
+  --bg: #f1f5f6;
+  --surface: #ffffff;
+  --ink: #12262b;
+  --muted: #566a70;
+  --line: #d6e0e3;
+  --accent: #0b6e7a;
+  --accent-ink: #ffffff;
+  --soft: #e3f1f3;
+  --warn: #9a5200;
+  --warn-bg: #fff3df;
+  --bad: #b42318;
+  --bad-bg: #fde8e6;
+  --good: #1b6b44;
+  --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1a1d; --surface: #152428; --ink: #e8f1f3; --muted: #93a9af; --line: #29404a;
+    --accent: #4fc3d1; --accent-ink: #062a30; --soft: #17353b;
+    --warn: #f2b45e; --warn-bg: #3a2b12; --bad: #ff8a80; --bad-bg: #3d1a17; --good: #6fd3a0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1a1d; --surface: #152428; --ink: #e8f1f3; --muted: #93a9af; --line: #29404a;
+  --accent: #4fc3d1; --accent-ink: #062a30; --soft: #17353b;
+  --warn: #f2b45e; --warn-bg: #3a2b12; --bad: #ff8a80; --bad-bg: #3d1a17; --good: #6fd3a0;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); line-height: 1.45; font-size: 15px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; font-weight: 700; }
+label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; }
+input, select, textarea { font: inherit; font-weight: 500; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; width: 100%; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.check { flex-direction: row; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; }
+.check input { width: 18px; height: 18px; padding: 0; accent-color: var(--accent); }
+.cap { font-size: 13px; color: var(--muted); margin: -6px 0 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 520px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
+.tile { background: var(--bg); border-radius: 12px; padding: 12px 14px; }
+.tile .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+.tile .v { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .s { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+td.n, th.n { text-align: right; }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--soft); color: var(--accent); }
+.alerts { display: flex; flex-direction: column; gap: 8px; }
+.alert { border-radius: 10px; padding: 10px 12px; font-size: 14px; font-weight: 500; }
+.alert.warn { background: var(--warn-bg); color: var(--warn); }
+.alert.bad { background: var(--bad-bg); color: var(--bad); }
+.alert.info { background: var(--soft); color: var(--accent); }
+.price { display: flex; flex-direction: column; gap: 10px; }
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg button, .copy { font: inherit; font-weight: 700; font-size: 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.copy { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+input[type="range"] { padding: 0; accent-color: var(--accent); }
+.big { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.big .total { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.big .part { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+textarea { font-family: var(--font); line-height: 1.6; resize: vertical; min-height: 130px; }
+.tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.tools select { width: auto; }
+.note { font-size: 12px; color: var(--muted); }
+.hidden { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Calculadora de reservas SH</h1>
+  <p class="sub">Elegí el departamento y las fechas: te muestra el rango de piso a techo noche por noche, con la limpieza y la seña.</p>
+
+  <div class="grid">
+    <section class="card" aria-label="Datos de la consulta">
+      <h2>Consulta</h2>
+      <label for="prop">Departamento
+        <select id="prop">
+          <option value="SH102">SH102 · 1 dormitorio</option>
+          <option value="SH101">SH101 · 2 dormitorios</option>
+          <option value="SH206">SH206 · 2 dormitorios</option>
+          <option value="SH404">SH404 · 2 dormitorios</option>
+          <option value="SH403">SH403 · 2 dormitorios</option>
+          <option value="SH503">SH503 · 2 dormitorios (hasta 6)</option>
+          <option value="MANUAL">Pousada u otro (valor manual)</option>
+        </select>
+      </label>
+      <p class="cap" id="cap"></p>
+      <div class="row">
+        <label for="ci">Check-in <input type="date" id="ci" value="2027-01-15"></label>
+        <label for="co">Check-out <input type="date" id="co" value="2027-01-26"></label>
+      </div>
+      <div class="row">
+        <label for="adults">Adultos <input type="number" id="adults" min="1" max="10" value="2" inputmode="numeric"></label>
+        <label for="kids">Niños <input type="number" id="kids" min="0" max="10" value="1" inputmode="numeric"></label>
+      </div>
+      <div class="row hidden" id="manualRow">
+        <label for="manualRate">Diaria (R$) <input type="number" id="manualRate" min="0" step="1" value="0" inputmode="decimal"></label>
+        <label for="manualDesc">Nombre en el mensaje <input type="text" id="manualDesc" value="Pousada Dunamare"></label>
+      </div>
+      <label for="clean">Limpieza (R$) <input type="number" id="clean" min="0" step="1" value="300" inputmode="decimal"></label>
+      <label class="check" for="camp"><input type="checkbox" id="camp"> Viene de campaña (se usa el piso)</label>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <section class="card" aria-label="Resultado" aria-live="polite">
+        <h2>Resultado</h2>
+        <div class="alerts" id="alerts"></div>
+        <div class="tiles" id="tiles"></div>
+        <div class="scroll"><table id="breakdown"></table></div>
+      </section>
+
+      <section class="card price" id="priceCard" aria-label="Precio a cotizar">
+        <h2>Precio a cotizar</h2>
+        <div class="seg" role="group" aria-label="Punto del rango">
+          <button type="button" data-t="0" aria-pressed="true">Piso</button>
+          <button type="button" data-t="0.5" aria-pressed="false">Medio</button>
+          <button type="button" data-t="1" aria-pressed="false">Techo</button>
+        </div>
+        <input type="range" id="slider" min="0" max="1" step="0.01" value="0" aria-label="Posición dentro del rango">
+        <p class="note" id="hint"></p>
+        <div class="big">
+          <div class="total" id="total"></div>
+          <div class="part" id="parts"></div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Mensaje para el cliente">
+        <h2>Mensaje para el cliente</h2>
+        <div class="tools">
+          <label for="lang" style="flex-direction:row;align-items:center;gap:8px">Idioma
+            <select id="lang"><option value="pt">Portugués</option><option value="es">Español</option></select>
+          </label>
+          <label class="check" for="withSena"><input type="checkbox" id="withSena"> Incluir seña del 30%</label>
+        </div>
+        <textarea id="msg" readonly aria-label="Mensaje listo para copiar"></textarea>
+        <div class="tools">
+          <button type="button" class="copy" id="copyBtn">Copiar mensaje</button>
+          <span class="note" id="copied" role="status"></span>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="note" style="margin-top:16px">Tarifas de la tabla de valores: octubre a junio. Las fechas sin tarifa (julio a septiembre, mayo y junio en 2 dormitorios, octubre en 2 dormitorios y SH503) se derivan a Elizabet. La disponibilidad no se calcula acá: se confirma en las planillas.</p>
+</div>
+
+<script>
+(function () {
+  // [piso, techo] por noche, por tipo de departamento
+  var MONTH = {
+    10: { '503': null, '2d': null, '102': [290, 315] },
+    11: { '503': [599, 599], '2d': [355, 385], '102': [320, 350] },
+    12: { '503': [650, 650], '2d': [450, 550], '102': [400, 450] },
+    1:  { '503': [1050, 1150], '2d': [940, 1050], '102': [775, 862] },
+    2:  { '503': [960, 1150], '2d': [860, 1050], '102': [730, 809] },
+    3:  { '503': [660, 800], '2d': [660, 800], '102': [580, 644] },
+    4:  { '503': [495, 600], '2d': [495, 600], '102': [435, 484] },
+    5:  { '503': null, '2d': null, '102': [385, 430] },
+    6:  { '503': null, '2d': null, '102': [415, 460] }
+  };
+  var SPECIAL = {
+    pre:  { '503': [850, 1100], '2d': [700, 770], '102': [620, 690] },
+    rev:  { '503': [1300, 1450], '2d': [1300, 1450], '102': [1160, 1290] },
+    carn: { '503': [1000, 1150], '2d': [1000, 1050], '102': [805, 892] }
+  };
+  var MONTHS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var PROPS = {
+    SH102: { kind: '102', pt: '1 dormitório (até 3 adultos)', es: '1 dormitorio (hasta 3 adultos)', cap: 'Hasta 3 adultos, o 2 adultos y 2 niños (el sofá del living).' },
+    SH101: { kind: '2d', pt: '2 dormitórios (até 5 pessoas)', es: '2 dormitorios (hasta 5 personas)', cap: 'Hasta 5 personas (el catálogo dice 4).' },
+    SH206: { kind: '2d', pt: '2 dormitórios (até 5 pessoas)', es: '2 dormitorios (hasta 5 personas)', cap: 'Hasta 5 personas.' },
+    SH404: { kind: '2d', pt: '2 dormitórios (até 5 pessoas)', es: '2 dormitorios (hasta 5 personas)', cap: 'Hasta 5 personas.' },
+    SH403: { kind: '2d', pt: '2 dormitórios (até 5 pessoas)', es: '2 dormitorios (hasta 5 personas)', cap: 'Hasta 5 personas.' },
+    SH503: { kind: '503', pt: '2 dormitórios (até 6 pessoas)', es: '2 dormitorios (hasta 6 personas)', cap: 'Hasta 6 personas.' },
+    MANUAL: { kind: 'manual', cap: 'Cargá la diaria a mano. La limpieza de la Pousada es R$ 100.' }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function money(n) {
+    var r = Math.round(n * 100) / 100;
+    return 'R$ ' + (Number.isInteger(r) ? r.toLocaleString('pt-BR') : r.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  }
+  function parseDate(s) {
+    if (!s) return null;
+    var p = s.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2], 12);
+  }
+  function periodFor(kind, d) {
+    var mo = d.getMonth() + 1, md = mo * 100 + d.getDate();
+    var rev = kind === '102' ? (md >= 1229 || md <= 103) : (md >= 1227 || md <= 103);
+    if (rev) return { key: 'rev', label: 'Réveillon', r: SPECIAL.rev[kind] };
+    var pre = kind === '102' ? (md >= 1220 && md <= 1228) : (md >= 1220 && md <= 1226);
+    if (pre) return { key: 'pre', label: 'Pre-Réveillon', r: SPECIAL.pre[kind] };
+    if (md >= 204 && md <= 210) return { key: 'carn', label: 'Carnaval', r: SPECIAL.carn[kind] };
+    var m = MONTH[mo];
+    var r = m ? m[kind] : null;
+    var name = MONTHS[mo - 1];
+    return { key: 'm' + mo, label: name.charAt(0).toUpperCase() + name.slice(1), r: r };
+  }
+
+  var state = { t: 0, touched: false };
+
+  function calc() {
+    var propId = $('prop').value, P = PROPS[propId];
+    var ci = parseDate($('ci').value), co = parseDate($('co').value);
+    var clean = parseFloat($('clean').value) || 0;
+    var res = { ok: false, alerts: [], groups: [], nights: 0 };
+    $('manualRow').classList.toggle('hidden', propId !== 'MANUAL');
+    $('cap').textContent = P.cap;
+
+    if (!ci || !co || co <= ci) {
+      res.alerts.push(['bad', 'El check-out tiene que ser posterior al check-in.']);
+      return res;
+    }
+    var nights = Math.round((co - ci) / 86400000);
+    res.nights = nights;
+
+    if (propId === 'MANUAL') {
+      var rate = parseFloat($('manualRate').value) || 0;
+      res.groups = [{ label: 'Valor manual', n: nights, floor: rate, ceil: rate, none: false }];
+    } else {
+      var last = null;
+      for (var d = new Date(ci); d < co; d.setDate(d.getDate() + 1)) {
+        var p = periodFor(P.kind, d);
+        if (last && last.key === p.key) { last.n++; }
+        else {
+          last = { key: p.key, label: p.label, n: 1, none: !p.r, floor: p.r ? p.r[0] : 0, ceil: p.r ? p.r[1] : 0 };
+          res.groups.push(last);
+        }
+      }
+    }
+
+    var a = parseInt($('adults').value, 10) || 0, k = parseInt($('kids').value, 10) || 0;
+    if (propId === 'SH102') {
+      var okCap = (a <= 3 && a + k <= 3) || (a <= 2 && a + k <= 4);
+      if (!okCap) res.alerts.push(['bad', 'El SH102 admite hasta 3 adultos, o 2 adultos y 2 niños.']);
+    } else if (propId === 'SH503') {
+      if (a + k > 6) res.alerts.push(['bad', 'El SH503 admite hasta 6 personas.']);
+    } else if (propId !== 'MANUAL') {
+      if (a + k > 5) res.alerts.push(['bad', 'Los de 2 dormitorios admiten hasta 5 personas.']);
+      else if (propId === 'SH101' && a + k > 4) res.alerts.push(['warn', 'El catálogo del SH101 dice hasta 4 personas.']);
+    }
+    if (nights < 3) res.alerts.push(['bad', 'Menos de 3 noches: el mínimo es de 3. Proponé ajustar las fechas o derivalo a Elizabet.']);
+
+    var missing = res.groups.filter(function (g) { return g.none; });
+    if (missing.length) {
+      res.alerts.push(['bad', 'Sin tarifa cargada para ' + missing.map(function (g) { return g.label.toLowerCase(); }).join(' y ') + ': derivalo a Elizabet.']);
+      return res;
+    }
+    if (propId === 'MANUAL' && !(parseFloat($('manualRate').value) > 0)) {
+      res.alerts.push(['info', 'Cargá la diaria para ver el total.']);
+      return res;
+    }
+
+    var fl = 0, ce = 0;
+    res.groups.forEach(function (g) { fl += g.n * g.floor; ce += g.n * g.ceil; });
+    res.floorSum = fl; res.ceilSum = ce; res.clean = clean;
+    res.ok = true;
+
+    // Sugerencia de dónde ubicarse en el rango, según las reglas del flujo
+    var today = new Date(); today.setHours(12, 0, 0, 0);
+    var days = Math.round((ci - today) / 86400000);
+    var hint = { t: 0, text: '' };
+    if ($('camp').checked) hint.text = 'Clientes de campaña: piso.';
+    else if (nights >= 10) hint.text = '10 noches o más: piso (el valor final nunca queda debajo).';
+    else if (nights >= 7) hint.text = '7 noches o más: piso.';
+    else if (days >= 0 && days < 10) hint.text = 'Fecha cercana (menos de 10 días): piso.';
+    else if (nights <= 4) { hint.t = 0.5; hint.text = '3 a 4 noches con fecha lejana: conviene un valor más arriba en el rango.'; }
+    else hint.text = 'Por defecto se cotiza el piso.';
+    if (fl === ce) { hint.t = 0; hint.text = 'Tarifa única para estas fechas, sin rango.'; }
+    res.hint = hint;
+    return res;
+  }
+
+  function render(setSlider) {
+    var res = calc();
+    var P = PROPS[$('prop').value];
+    var al = $('alerts'); al.innerHTML = '';
+    res.alerts.forEach(function (x) {
+      var div = document.createElement('div'); div.className = 'alert ' + x[0]; div.textContent = x[1]; al.appendChild(div);
+    });
+    var tiles = $('tiles'), bd = $('breakdown');
+    if (!res.ok) {
+      tiles.innerHTML = res.nights ? '<div class="tile"><div class="k">Noches</div><div class="v">' + res.nights + '</div></div>' : '';
+      bd.innerHTML = '';
+      $('priceCard').classList.add('hidden');
+      $('msg').value = '';
+      return;
+    }
+    $('priceCard').classList.remove('hidden');
+    var n = res.nights, clean = res.clean;
+    var avgF = res.floorSum / n, avgC = res.ceilSum / n;
+    tiles.innerHTML =
+      '<div class="tile"><div class="k">Noches</div><div class="v">' + n + '</div></div>' +
+      '<div class="tile"><div class="k">Por noche (piso a techo)</div><div class="v">' + (avgF === avgC ? money(avgF) : money(avgF) + ' – ' + money(avgC)) + '</div><div class="s">promedio de todo el período</div></div>' +
+      '<div class="tile"><div class="k">Total con limpieza</div><div class="v">' + (res.floorSum === res.ceilSum ? money(res.floorSum + clean) : money(res.floorSum + clean) + ' – ' + money(res.ceilSum + clean)) + '</div><div class="s">limpieza ' + money(clean) + ' incluida</div></div>';
+
+    var rows = '<thead><tr><th>Período</th><th class="n">Noches</th><th class="n">Por noche</th><th class="n">Subtotal</th></tr></thead><tbody>';
+    res.groups.forEach(function (g) {
+      var pn = g.floor === g.ceil ? money(g.floor) : money(g.floor) + ' – ' + money(g.ceil);
+      var st = g.floor === g.ceil ? money(g.n * g.floor) : money(g.n * g.floor) + ' – ' + money(g.n * g.ceil);
+      rows += '<tr><td><span class="pill">' + g.label + '</span></td><td class="n">' + g.n + '</td><td class="n">' + pn + '</td><td class="n">' + st + '</td></tr>';
+    });
+    rows += '</tbody>';
+    bd.innerHTML = rows;
+
+    if (setSlider) { state.t = res.hint.t; state.touched = false; }
+    var single = res.floorSum === res.ceilSum;
+    $('slider').disabled = single;
+    document.querySelectorAll('.seg button').forEach(function (b) { b.disabled = single; });
+    $('hint').textContent = res.hint.text;
+    $('slider').value = state.t;
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Math.abs(parseFloat(b.dataset.t) - state.t) < 0.005));
+    });
+
+    var priceSum = res.floorSum + state.t * (res.ceilSum - res.floorSum);
+    var total = priceSum + clean, avg = priceSum / n;
+    $('total').textContent = money(total);
+    $('parts').textContent = n + ' noches × ' + money(avg) + ' + limpieza ' + money(clean) + ' · seña 30%: ' + money(total * 0.3);
+
+    var lang = $('lang').value, isPT = lang === 'pt';
+    var desc;
+    if ($('prop').value === 'MANUAL') desc = ($('manualDesc').value || 'Alojamento');
+    else desc = (isPT ? 'Apartamento de ' + P.pt : 'Departamento de ' + P.es);
+    var lines = [
+      '🏠 ' + desc,
+      '🌙 ' + n + (isPT ? ' noites • ' + money(avg) + ' a diária' : ' noches • ' + money(avg) + ' por noche'),
+      '🧹 ' + (isPT ? 'Limpeza: ' : 'Limpieza: ') + money(clean),
+      '👉 Total: ' + money(total)
+    ];
+    if ($('withSena').checked) lines.push('💳 ' + (isPT ? 'Sinal de 30% para confirmar: ' : 'Seña del 30% para confirmar: ') + money(total * 0.3));
+    $('msg').value = lines.join('\n');
+  }
+
+  ['prop', 'ci', 'co', 'adults', 'kids', 'clean', 'camp', 'manualRate', 'manualDesc'].forEach(function (id) {
+    $(id).addEventListener('input', function () { render(true); });
+    $(id).addEventListener('change', function () { render(true); });
+  });
+  ['lang', 'withSena'].forEach(function (id) { $(id).addEventListener('change', function () { render(false); }); });
+  $('slider').addEventListener('input', function () { state.t = parseFloat(this.value); state.touched = true; render(false); });
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () { state.t = parseFloat(b.dataset.t); state.touched = true; render(false); });
+  });
+  $('copyBtn').addEventListener('click', function () {
+    var ta = $('msg'), note = $('copied');
+    function done(ok) { note.textContent = ok ? 'Copiado.' : 'Seleccioné el texto: copialo con Ctrl+C.'; setTimeout(function () { note.textContent = ''; }, 2500); }
+    try {
+      navigator.clipboard.writeText(ta.value).then(function () { done(true); }, function () { ta.focus(); ta.select(); done(false); });
+    } catch (e) { ta.focus(); ta.select(); done(false); }
+  });
+
+  render(true);
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+})();
+</script>
+</body>
+</html>
